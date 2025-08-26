@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WASD + Analog Overlay</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      background: transparent; /* background fixed */
+      overflow: hidden;
+      font-family: sans-serif;
+    }
+
+    .overlay {
+      position: fixed;
+      bottom: 20px;
+      left: 20px;
+      display: flex;
+      align-items: flex-end;
+      gap: 40px;
+    }
+
+    .keys {
+      display: grid;
+      grid-template-areas:
+        ". w ."
+        "a s d";
+      grid-gap: 10px;
+    }
+
+    .key {
+      width: 50px;
+      height: 50px;
+      background: transparent;
+      color: white;
+      border: 2px solid rgba(255, 255, 255, 0.2);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      box-shadow: 0 0 6px rgba(255, 255, 255, 0.1);
+    }
+
+    .key.active {
+      border-color: white;
+      box-shadow: 0 0 12px white;
+    }
+
+    .w { grid-area: w; }
+    .a { grid-area: a; }
+    .s { grid-area: s; }
+    .d { grid-area: d; }
+
+    .analog-container {
+      width: 120px;
+      height: 120px;
+      border: 2px solid rgba(255, 255, 255, 0.2);
+      border-radius: 50%;
+      box-shadow: 0 0 10px rgba(255,255,255,0.1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      background: transparent; /* background fixed */
+    }
+
+    #stick {
+      width: 30px;
+      height: 30px;
+      background: transparent;
+      border: 2px solid white;
+      border-radius: 50%;
+      box-shadow: 0 0 10px white;
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+    }
+
+    .click-indicator {
+      position: absolute;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.2);
+      background: transparent;
+      opacity: 0.3;
+      transition: opacity 0.2s, box-shadow 0.2s;
+    }
+
+    .click-indicator.active {
+      opacity: 1;
+      box-shadow: 0 0 10px currentColor;
+    }
+
+    .left { color: white; left: -30px; top: 50%; transform: translateY(-50%); }
+    .middle { color: white; left: 50%; top: -30px; transform: translateX(-50%); }
+    .right { color: white; right: -30px; top: 50%; transform: translateY(-50%); }
+  </style>
+</head>
+<body>
+  <div class="overlay">
+    <div class="keys">
+      <div class="key w">W</div>
+      <div class="key a">A</div>
+      <div class="key s">S</div>
+      <div class="key d">D</div>
+    </div>
+
+    <div class="analog-container" id="analog">
+      <div id="stick"></div>
+      <div class="click-indicator left"></div>
+      <div class="click-indicator middle"></div>
+      <div class="click-indicator right"></div>
+    </div>
+  </div>
+
+  <script>
+    // Key highlight logic
+    const keys = {
+      w: document.querySelector('.w'),
+      a: document.querySelector('.a'),
+      s: document.querySelector('.s'),
+      d: document.querySelector('.d')
+    };
+
+    document.addEventListener('keydown', e => {
+      const key = e.key.toLowerCase();
+      if (keys[key]) keys[key].classList.add('active');
+    });
+
+    document.addEventListener('keyup', e => {
+      const key = e.key.toLowerCase();
+      if (keys[key]) keys[key].classList.remove('active');
+    });
+
+    // Analog stick logic
+    const analog = document.getElementById('analog');
+    const stick = document.getElementById('stick');
+    const maxRadius = 40;
+
+    let dx = 0, dy = 0;
+    let targetDX = 0, targetDY = 0;
+    let lastMove = Date.now();
+
+    function updateCenter() {
+      const rect = analog.getBoundingClientRect();
+      return {
+        x: rect.left + rect.width / 2,
+        y: rect.top + rect.height / 2
+      };
+    }
+
+    document.addEventListener('mousemove', e => {
+      const center = updateCenter();
+      targetDX = e.clientX - center.x;
+      targetDY = e.clientY - center.y;
+      const dist = Math.min(Math.sqrt(targetDX ** 2 + targetDY ** 2), maxRadius);
+      const angle = Math.atan2(targetDY, targetDX);
+      targetDX = dist * Math.cos(angle);
+      targetDY = dist * Math.sin(angle);
+      lastMove = Date.now();
+    });
+
+    function animateStick() {
+      if (Date.now() - lastMove > 300) {
+        targetDX = 0;
+        targetDY = 0;
+      }
+
+      dx += (targetDX - dx) * 0.15;
+      dy += (targetDY - dy) * 0.15;
+      stick.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+      requestAnimationFrame(animateStick);
+    }
+    animateStick();
+
+    // Mouse click indicators
+    const leftClick = document.querySelector('.left');
+    const rightClick = document.querySelector('.right');
+    const middleClick = document.querySelector('.middle');
+
+    document.addEventListener('mousedown', e => {
+      if (e.button === 0) leftClick.classList.add('active');
+      if (e.button === 1) middleClick.classList.add('active');
+      if (e.button === 2) rightClick.classList.add('active');
+    });
+
+    document.addEventListener('mouseup', e => {
+      if (e.button === 0) leftClick.classList.remove('active');
+      if (e.button === 1) middleClick.classList.remove('active');
+      if (e.button === 2) rightClick.classList.remove('active');
+    });
+  </script>
+</body>
+</html>
